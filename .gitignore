@@ -1,0 +1,18 @@
+# Dependências (reconstruídas com `npm install`, nunca versionadas)
+node_modules/
+
+# Variáveis de ambiente e segredos (tokens da WhatsApp Cloud API, etc.)
+.env
+.env.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
