@@ -50,11 +50,9 @@ stateDiagram-v2
 | `CorrecaoCampo` | Pergunta qual campo corrigir | Indicação do campo |
 | `Encaminhado` | Salva o pedido com status "aguardando orçamento" e notifica o atendente | — (fim da conversa) |
 
-## Decisão de design a validar
+## Decisão de design (confirmada)
 
-Ao não confirmar o resumo, o cliente é levado a `CorrecaoCampo`, que pergunta qual campo está errado e volta *apenas* para aquela etapa — não reinicia a conversa inteira. Mais trabalho de implementação (precisa reconhecer qual campo o cliente está citando), mas evita o cliente ter que redigitar tudo.
-
-**Alternativa mais simples para o MVP**: se "reiniciar tudo" for aceitável nesta primeira versão, a máquina de estados fica bem mais simples (menos uma ramificação inteira).
+Ao não confirmar o resumo, o cliente é levado a `CorrecaoCampo`, que pergunta qual campo está errado e volta *apenas* para aquela etapa — não reinicia a conversa inteira. Isso exige que o bot reconheça qual campo o cliente está citando (ex.: identificar que "a cor está errada" aponta para o estado `Cor`), o que será tratado quando implementarmos essa parte da máquina de estados.
 
 ## Por que `UploadImagem` é condicional
 
