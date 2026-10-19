@@ -1,5 +1,7 @@
 # CLAUDE.md — whatsapp-uniform-order-bot
 
+> Linha de teste adicionada só para demonstrar staging e commit na prática.
+
 ## Contexto
 
 - **Projeto**: chatbot de WhatsApp (via Cloud API oficial da Meta) para uma empresa fictícia de fardamentos. Coleta especificações de pedidos (peça, tecido, cor, personalização, tamanhos/quantidades, prazo) e encaminha para um humano fechar o orçamento. Projeto pessoal de portfólio.
