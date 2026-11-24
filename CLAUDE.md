@@ -1,18 +1,25 @@
-# CLAUDE.md — whatsapp-uniform-order-bot
+# CLAUDE.md — FlowCapture (ex-whatsapp-uniform-order-bot)
 
 ## Contexto
 
-- **Projeto**: chatbot de WhatsApp (via Cloud API oficial da Meta) para uma empresa fictícia de fardamentos. Coleta especificações de pedidos (peça, tecido, cor, personalização, tamanhos/quantidades, prazo) e encaminha para um humano fechar o orçamento. Projeto pessoal de portfólio.
+- **Projeto**: chatbot de WhatsApp (via Cloud API oficial da Meta) para uma empresa fictícia de fardamentos. Coleta especificações de pedidos (peça, tecido, cor, personalização, tamanhos/quantidades, prazo) e encaminha para um humano fechar o orçamento. Projeto pessoal de portfólio. Nome de apresentação: **FlowCapture** (repositório GitHub renomeado de `whatsapp-uniform-order-bot` para `flow-capture` em 23/11/2026).
 - **Autor**: iniciante em backend, em transição de carreira (Design Gráfico → TI), aprendendo Node.js/APIs/banco de dados na prática.
 - **Stack prevista**: Node.js + Express, PostgreSQL (ou Redis para estado de sessão), WhatsApp Cloud API, Cloudinary (upload de imagem). Deploy (Render/Railway) e Docker entram em fase posterior.
 - **Estágio de aprendizado — construir em camadas, nesta ordem**:
-  1. Webhook básico (receber e responder mensagem de teste)
-  2. Máquina de estados da conversa
-  3. Botões e listas interativas do WhatsApp
+  1. Webhook básico ✅ concluído (ver `docs/camada1-webhook-manual.md`)
+  2. Máquina de estados da conversa ✅ desenhada (ver `docs/maquina-de-estados.md`)
+  3. Botões e listas interativas do WhatsApp ← em andamento (unidade 3: integração com a máquina de estados completa)
   4. Upload de arquivo (logo do cliente)
   5. Persistência em banco de dados
 - **Regra de ritmo**: não avançar para a próxima camada sem confirmar com o autor que a anterior foi entendida, não só implementada. Preferir poucos passos bem explicados a muitos passos de uma vez.
 - **Idioma**: comentários e explicações em português; nomes de variáveis/funções em inglês (convenção do próprio código).
+- **Onde mais o contexto deste projeto vive**: decisões de design, estado atual e histórico de sessões também são mantidos fora deste repositório — no Project "FlowCapture" do claude.ai (`claude/resumo-do-projeto.md`) e na base de conhecimento do Notion ("FlowCapture - Base de Conhecimento", com ADRs e roadmap). Este arquivo **não** é atualizado automaticamente a partir desses lugares — se uma decisão parecer desatualizada ou ausente aqui, perguntar ao autor em vez de assumir que o que está neste arquivo é o mais recente.
+
+## Modelo de colaboração
+
+- Claude Code tem acesso completo a este repositório: pode ler, editar arquivos e rodar comandos (testes, scripts, git) diretamente.
+- **Mas**: sempre que um passo exigir ação manual do autor — autenticação (ex.: `gh auth`, credenciais da Meta/WhatsApp Cloud API), instalação de algo fora do escopo do repositório, configuração de serviço externo, variáveis de ambiente sensíveis, ou qualquer decisão de deploy — isso deve ser **informado explicitamente antes**, explicando o que é necessário e por quê, e aguardar confirmação em vez de tentar contornar ou assumir que já está feito.
+- Isso vale além das categorias já cobertas por regras de segurança padrão (senhas, push, exclusão permanente etc.): inclui também passos que seriam tecnicamente possíveis de automatizar, mas que o autor prefere executar ou acompanhar diretamente.
 
 ## Instruções
 
@@ -29,6 +36,7 @@ Antes de implementar:
 - Se existem múltiplas interpretações, apresente-as — não escolha silenciosamente.
 - Se existe uma abordagem mais simples, diga isso. Questione quando fizer sentido.
 - Se algo não está claro, pare. Nomeie o que está confuso. Pergunte.
+- Antes de presumir uma regra de negócio do domínio (ex.: como tratar correspondência ambígua entre texto livre e catálogo de peças/tecidos, quando um pedido aciona o Departamento de Artes), checar primeiro `docs/maquina-de-estados.md` e, se necessário, pedir ao autor para confirmar o que já está registrado no Project/Notion. Só perguntar do zero se a regra não estiver resolvida em nenhum lugar — nunca adivinhar.
 
 ### 2. Simplicidade antes de tudo
 
@@ -73,6 +81,10 @@ Para tarefas com múltiplas etapas, declare um plano breve:
 2. [Etapa] → verificar: [checagem]
 3. [Etapa] → verificar: [checagem]
 ```
+
+**Pausa obrigatória com confirmação do autor antes de**: editar a lógica central da máquina de estados (`maquinaEstados.js`), alterar o formato de dados trocado entre módulos (sessão em `sessoes.js`, estrutura `{ tipo, texto, opcoes }`), ou mudar de camada do roadmap (ex.: ir de "Camada 3" para "Camada 4"). Dentro de uma mesma camada/unidade já aprovada, os micro-passos mecânicos que decorrem dela seguem direto, sem pausa a cada um.
+
+**Anúncio antes de mudanças grandes**: antes de entregar uma mudança que cobre múltiplos arquivos ao mesmo tempo (ex.: `server.js` + `sessoes.js` + `maquinaEstados.js` juntos), sinalizar antes, em frase curta, o que será coberto e por quê.
 
 Critérios de sucesso fortes permitem iterar de forma independente. Critérios fracos ("fazer funcionar") exigem esclarecimentos constantes.
 

@@ -1,5 +1,5 @@
 {
-  "name": "whatsapp-uniform-order-bot",
+  "name": "flow-capture",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
@@ -11,15 +11,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/joaofiilho/whatsapp-uniform-order-bot.git"
+    "url": "git+https://github.com/joaofiilho/flow-capture.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/joaofiilho/whatsapp-uniform-order-bot/issues"
+    "url": "https://github.com/joaofiilho/flow-capture/issues"
   },
-  "homepage": "https://github.com/joaofiilho/whatsapp-uniform-order-bot#readme",
+  "homepage": "https://github.com/joaofiilho/flow-capture#readme",
   "dependencies": {
     "dotenv": "^18.0.8",
     "express": "^5.3.0"
