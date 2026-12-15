@@ -1,93 +1,55 @@
-# CLAUDE.md — FlowCapture (ex-whatsapp-uniform-order-bot)
+# FlowCapture — Guia para Claude Code
 
-## Contexto
+Chatbot de WhatsApp (Cloud API oficial da Meta) para uma empresa **fictícia** de fardamentos. Coleta a especificação do pedido (peça, tecido, cor, personalização, logo, tamanhos/quantidades, prazo) e encaminha a um humano, que faz o orçamento. Projeto pessoal de portfólio do Felix, iniciante em backend (transição de Design Gráfico para TI), que aprende Node.js na prática. Responder sempre em português do Brasil, em tom profissional e direto.
 
-- **Projeto**: chatbot de WhatsApp (via Cloud API oficial da Meta) para uma empresa fictícia de fardamentos. Coleta especificações de pedidos (peça, tecido, cor, personalização, tamanhos/quantidades, prazo) e encaminha para um humano fechar o orçamento. Projeto pessoal de portfólio. Nome de apresentação: **FlowCapture** (repositório GitHub renomeado de `whatsapp-uniform-order-bot` para `flow-capture` em 23/11/2026).
-- **Autor**: iniciante em backend, em transição de carreira (Design Gráfico → TI), aprendendo Node.js/APIs/banco de dados na prática.
-- **Stack prevista**: Node.js + Express, PostgreSQL (ou Redis para estado de sessão), WhatsApp Cloud API, Cloudinary (upload de imagem). Deploy (Render/Railway) e Docker entram em fase posterior.
-- **Estágio de aprendizado — construir em camadas, nesta ordem**:
-  1. Webhook básico ✅ concluído (ver `docs/camada1-webhook-manual.md`)
-  2. Máquina de estados da conversa ✅ desenhada (ver `docs/maquina-de-estados.md`)
-  3. Botões e listas interativas do WhatsApp ← em andamento (unidade 3: integração com a máquina de estados completa)
-  4. Upload de arquivo (logo do cliente)
-  5. Persistência em banco de dados
-- **Regra de ritmo**: não avançar para a próxima camada sem confirmar com o autor que a anterior foi entendida, não só implementada. Preferir poucos passos bem explicados a muitos passos de uma vez.
-- **Idioma**: comentários e explicações em português; nomes de variáveis/funções em inglês (convenção do próprio código).
-- **Onde mais o contexto deste projeto vive**: decisões de design, estado atual e histórico de sessões também são mantidos fora deste repositório — no Project "FlowCapture" do claude.ai (`claude/resumo-do-projeto.md`) e na base de conhecimento do Notion ("FlowCapture - Base de Conhecimento", com ADRs e roadmap). Este arquivo **não** é atualizado automaticamente a partir desses lugares — se uma decisão parecer desatualizada ou ausente aqui, perguntar ao autor em vez de assumir que o que está neste arquivo é o mais recente.
+Este arquivo guarda só o que evita erro. O que o código, o `git log` e os `docs/` já dizem não se repete aqui. Se algo parecer desatualizado, perguntar ao Felix em vez de assumir.
 
-## Modelo de colaboração
+## Estado e roadmap
 
-- Claude Code tem acesso completo a este repositório: pode ler, editar arquivos e rodar comandos (testes, scripts, git) diretamente.
-- **Mas**: sempre que um passo exigir ação manual do autor — autenticação (ex.: `gh auth`, credenciais da Meta/WhatsApp Cloud API), instalação de algo fora do escopo do repositório, configuração de serviço externo, variáveis de ambiente sensíveis, ou qualquer decisão de deploy — isso deve ser **informado explicitamente antes**, explicando o que é necessário e por quê, e aguardar confirmação em vez de tentar contornar ou assumir que já está feito.
-- Isso vale além das categorias já cobertas por regras de segurança padrão (senhas, push, exclusão permanente etc.): inclui também passos que seriam tecnicamente possíveis de automatizar, mas que o autor prefere executar ou acompanhar diretamente.
+Camadas, nesta ordem (decisões e histórico: `claude/resumo-do-projeto.md`, `docs/`):
 
-## Instruções
+1. Webhook básico — concluída (`docs/camada1-webhook-manual.md`).
+2. Máquina de estados — desenhada (`docs/maquina-de-estados.md`, fonte da verdade dos estados e regras de negócio).
+3. Botões e listas interativas — em andamento. **No repositório só existe o `server.js`** (verificação do webhook + log das mensagens). `enviarMensagem`, `sessoes.js` e `maquinaEstados.js` ainda não foram versionados; se existirem, estão só na máquina do Felix. Não presumir que existem: conferir com `ls` e perguntar.
+4. Upload do logo do cliente (Cloudinary) — planejada.
+5. Persistência — proposta: PostgreSQL (Cloud SQL), sem Redis. Só entra com a camada; sem Cloud SQL no Terraform até lá.
 
-Diretrizes de comportamento para reduzir erros comuns de LLMs ao codar. Mesclar com as instruções específicas do projeto quando houver conflito — o contexto do projeto acima tem prioridade.
+**Regra de ritmo:** não avançar de camada sem confirmar que o Felix entendeu a anterior, não só que está implementada. Poucos passos bem explicados em vez de muitos de uma vez. Explicar o porquê de cada decisão de arquitetura.
 
-**Tradeoff**: estas diretrizes priorizam cautela em vez de velocidade. Para tarefas triviais, use bom senso.
+## Colaboração (como o Felix quer trabalhar)
 
-### 1. Pense antes de codar
+- O Felix prefere **executar pessoalmente** autenticação, `terraform apply`, preenchimento de segredos, configuração de serviços externos (Meta, GCP, GitHub Secrets) e qualquer decisão de deploy. Antes de qualquer passo manual, avisar o que é, por que é necessário, e esperar o ok. Nunca contornar nem presumir que já foi feito.
+- Segredos (`WHATSAPP_TOKEN`, `WEBHOOK_VERIFY_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, credenciais GCP) nunca entram em código, commit, log, PR ou chat. `.env` fica fora do git.
+- **Pausa com confirmação antes de:** editar a lógica central da máquina de estados (`maquinaEstados.js`), mudar o formato de dados entre módulos (sessão em `sessoes.js`, estrutura `{ tipo, texto, opcoes }`), mudar de camada, mexer em `terraform/` ou `.github/workflows/`, e qualquer ação irreversível (apagar dados, push forçado, merge, `terraform apply/destroy`). Dentro de uma unidade já aprovada, os micro-passos mecânicos seguem sem pausa.
+- Mudança que toca vários arquivos ao mesmo tempo (ex.: `server.js` + `sessoes.js` + `maquinaEstados.js`): avisar em uma frase o que será coberto e por quê, antes.
+- Regra de negócio do domínio (correspondência ambígua entre texto livre e catálogo, quando o Departamento de Artes entra): checar `docs/maquina-de-estados.md` primeiro; se não estiver resolvida, perguntar. Nunca adivinhar.
+- Contexto fora do repositório (Project "FlowCapture" no claude.ai e Notion "FlowCapture - Base de Conhecimento") não sincroniza sozinho com este arquivo.
 
-Não assuma. Não esconda confusão. Exponha os tradeoffs.
+## Princípios de código
 
-Antes de implementar:
-- Declare suas suposições explicitamente. Se houver incerteza, pergunte.
-- Se existem múltiplas interpretações, apresente-as — não escolha silenciosamente.
-- Se existe uma abordagem mais simples, diga isso. Questione quando fizer sentido.
-- Se algo não está claro, pare. Nomeie o que está confuso. Pergunte.
-- Antes de presumir uma regra de negócio do domínio (ex.: como tratar correspondência ambígua entre texto livre e catálogo de peças/tecidos, quando um pedido aciona o Departamento de Artes), checar primeiro `docs/maquina-de-estados.md` e, se necessário, pedir ao autor para confirmar o que já está registrado no Project/Notion. Só perguntar do zero se a regra não estiver resolvida em nenhum lugar — nunca adivinhar.
+1. **Pensar antes de codar:** declarar suposições, apresentar alternativas com prós e contras, dizer quando existe caminho mais simples, parar e perguntar diante de dúvida.
+2. **Simplicidade:** o mínimo que resolve. Sem funcionalidade, abstração, configuração ou tratamento de erro para cenário que não existe.
+3. **Mudanças cirúrgicas:** tocar só o necessário, seguir o estilo existente, remover só o que a própria mudança deixou órfão. Código morto antigo só se sinaliza.
+4. **Critério de sucesso verificável:** transformar a tarefa em algo checável (teste que reproduz o bug, depois passa). Em tarefa com várias etapas, declarar um plano curto com a verificação de cada passo.
 
-### 2. Simplicidade antes de tudo
+## Comandos e convenções
 
-O mínimo de código que resolve o problema. Nada especulativo.
-- Nenhuma funcionalidade além do que foi pedido.
-- Nenhuma abstração para código de uso único.
-- Nenhuma "flexibilidade" ou "configurabilidade" que não foi solicitada.
-- Nenhum tratamento de erro para cenários impossíveis.
-- Se você escreveu 200 linhas e poderiam ser 50, reescreva.
+- Node 20, Express 5, CommonJS. Instalar: `npm ci`. Rodar: `node server.js` (porta 3000; `.env` com as variáveis acima via `dotenv`).
+- `npm test` ainda é um placeholder que falha. Quando a máquina de estados (Camada 3) for versionada, ela é a primeira candidata a teste automático (`node --test`): transições e validação contra o catálogo. Não avançar na lógica central sem teste.
+- Comentários e explicações em português; nomes de variáveis e funções em inglês.
+- Mensagens ao cliente e fluxos seguem os tipos da WhatsApp Cloud API (texto, botões, listas). O webhook responde 200 rápido; processamento pesado não bloqueia a resposta.
+- O bot **nunca informa preço, parcelas ou prazo de produção**: o orçamento é do humano.
 
-Pergunte-se: "Um engenheiro sênior diria que isso está complicado demais?" Se sim, simplifique.
+## Git, PR e deploy
 
-### 3. Mudanças cirúrgicas
+- Branch própria e PR para `main`; nunca push direto. Commits por mudança lógica, primeira linha com até ~60 caracteres, detalhes no corpo. O Felix revisa e faz o merge.
+- **Push/merge na `main` dispara `deploy.yml`** (build Docker, Artifact Registry, Cloud Run, via Workload Identity Federation). Tratar todo merge como deploy. O Dockerfile só copia `server.js` (`COPY server.js ./`): **ao criar módulos novos (`sessoes.js`, `maquinaEstados.js` etc.), atualizar o `COPY` na mesma PR**, senão a imagem sobe quebrada.
+- Infra em `terraform/` (Cloud Run, Artifact Registry, Secret Manager, WIF). Os passos manuais estão em `terraform/README.md` (projeto GCP, `terraform apply`, valores dos segredos, secrets do GitHub, webhook na Meta); o deploy só funciona depois deles. Nunca rodar `terraform apply` nem `gcloud` mutável por conta própria.
 
-Toque apenas no que for necessário. Limpe apenas a sua própria bagunça.
+## Integração futura com o OrdemFlow (proposta, não implementada)
 
-Ao editar código existente:
-- Não "melhore" código, comentários ou formatação adjacentes.
-- Não refatore coisas que não estão quebradas.
-- Siga o estilo existente, mesmo que você faria diferente.
-- Se notar código morto não relacionado, mencione — não apague.
+OrdemFlow (repo `joaofiilho/trama-hub`) é outro sistema do Felix, **em produção com cliente real**. A proposta é o FlowCapture enviar o pedido coletado a um endpoint que cria um **rascunho** de orçamento (nunca um orçamento final), com token de serviço. Desenho em `ordemflow/desenho-endpoint-rascunhos.md` (arquivos do Project). Isto muda o escopo atual "sem cálculo de orçamento" apenas no envio do rascunho. Regras: este repositório nunca altera o `trama-hub`; usar só a empresa de demonstração, nunca dados de produção; o código do lado do OrdemFlow é escrito e aplicado pelo Felix.
 
-Quando suas mudanças criam órfãos:
-- Remova imports/variáveis/funções que suas mudanças tornaram não utilizadas.
-- Não remova código morto pré-existente, a menos que solicitado.
+## Onde achar o resto
 
-O teste: toda linha alterada deve ser rastreável diretamente ao pedido do usuário.
-
-### 4. Execução orientada a objetivos
-
-Defina critérios de sucesso. Itere até verificar.
-
-Transforme tarefas em objetivos verificáveis:
-- "Adicionar validação" → "Escrever testes para entradas inválidas, depois fazê-los passar"
-- "Corrigir o bug" → "Escrever um teste que reproduz o bug, depois fazê-lo passar"
-- "Refatorar X" → "Garantir que os testes passem antes e depois"
-
-Para tarefas com múltiplas etapas, declare um plano breve:
-
-```
-1. [Etapa] → verificar: [checagem]
-2. [Etapa] → verificar: [checagem]
-3. [Etapa] → verificar: [checagem]
-```
-
-**Pausa obrigatória com confirmação do autor antes de**: editar a lógica central da máquina de estados (`maquinaEstados.js`), alterar o formato de dados trocado entre módulos (sessão em `sessoes.js`, estrutura `{ tipo, texto, opcoes }`), ou mudar de camada do roadmap (ex.: ir de "Camada 3" para "Camada 4"). Dentro de uma mesma camada/unidade já aprovada, os micro-passos mecânicos que decorrem dela seguem direto, sem pausa a cada um.
-
-**Anúncio antes de mudanças grandes**: antes de entregar uma mudança que cobre múltiplos arquivos ao mesmo tempo (ex.: `server.js` + `sessoes.js` + `maquinaEstados.js` juntos), sinalizar antes, em frase curta, o que será coberto e por quê.
-
-Critérios de sucesso fortes permitem iterar de forma independente. Critérios fracos ("fazer funcionar") exigem esclarecimentos constantes.
-
----
-
-Estas diretrizes estão funcionando se: há menos mudanças desnecessárias nos diffs, menos reescritas por complicação excessiva, e perguntas de esclarecimento vêm antes da implementação, não depois dos erros.
+`docs/maquina-de-estados.md` (estados, regras), `docs/camada1-webhook-manual.md`, `docs/ponte-sandbox-github-manual.md`, `terraform/README.md` (infra e passos manuais), `claude/resumo-do-projeto.md` (decisões e histórico), `git log`.
