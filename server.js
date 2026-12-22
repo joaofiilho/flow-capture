@@ -9,8 +9,18 @@ app.use(express.json());
 
 const VERIFY_TOKEN = process.env.WEBHOOK_VERIFY_TOKEN;
 
+// Rota 1: verificação do webhook (a Meta chama essa só uma vez, ao configurar)
 app.get('/webhook', (req, res) => {
-  // ... (sem mudança, igual Camada 1)
+  const mode = req.query['hub.mode'];
+  const token = req.query['hub.verify_token'];
+  const challenge = req.query['hub.challenge'];
+
+  if (mode === 'subscribe' && token === VERIFY_TOKEN) {
+    console.log('Webhook verificado com sucesso!');
+    res.status(200).send(challenge);
+  } else {
+    res.sendStatus(403);
+  }
 });
 
 app.post('/webhook', (req, res) => {
