@@ -69,8 +69,16 @@ function montarPayload(para, mensagem) {
   throw new Error(`Tipo de mensagem desconhecido: ${tipo}`);
 }
 
+// Celulares BR chegam do webhook sem o nono dígito (55 + DDD + 8 dígitos),
+// mas a lista de destinatários de teste da Meta guarda o número com o 9.
+// Sem isso o envio falha com 131030. Só afeta o envio; a chave da sessão não muda.
+function normalizarDestino(numero) {
+  const m = /^55(\d{2})([6-9]\d{7})$/.exec(numero);
+  return m ? `55${m[1]}9${m[2]}` : numero;
+}
+
 async function enviarMensagem(para, mensagem) {
-  const payload = montarPayload(para, mensagem);
+  const payload = montarPayload(normalizarDestino(para), mensagem);
   const url = `${GRAPH_URL}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`;
 
   const resp = await fetch(url, {
@@ -89,4 +97,4 @@ async function enviarMensagem(para, mensagem) {
   return corpo;
 }
 
-module.exports = { enviarMensagem, montarPayload };
+module.exports = { enviarMensagem, montarPayload, normalizarDestino };
