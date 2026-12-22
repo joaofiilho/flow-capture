@@ -4,6 +4,7 @@ const app = express();
 
 const { getSessao, atualizarEstado } = require('./sessoes');
 const { processarMensagem } = require('./maquinaEstados');
+const { enviarMensagem } = require('./whatsapp');
 
 app.use(express.json());
 
@@ -23,7 +24,7 @@ app.get('/webhook', (req, res) => {
   }
 });
 
-app.post('/webhook', (req, res) => {
+app.post('/webhook', async (req, res) => {
   const entry = req.body.entry?.[0];
   const changes = entry?.changes?.[0];
   const message = changes?.value?.messages?.[0];
@@ -47,17 +48,21 @@ app.post('/webhook', (req, res) => {
     return res.sendStatus(200);
   }
 
-  const sessao = getSessao(numero);
-  console.log(`[${numero}] estado atual: ${sessao.estado} | entrada:`, entrada);
+  try {
+    const sessao = getSessao(numero);
+    console.log(`[${numero}] estado atual: ${sessao.estado} | entrada:`, entrada);
 
-  const resultado = processarMensagem(numero, entrada, sessao);
-  atualizarEstado(numero, resultado.proximoEstado);
+    const resultado = processarMensagem(numero, entrada, sessao);
+    await enviarMensagem(numero, resultado.mensagem);
+    atualizarEstado(numero, resultado.proximoEstado); // só avança se o envio deu certo
 
-  console.log(`[${numero}] próximo estado: ${resultado.proximoEstado}`);
-  console.log(`[${numero}] mensagem a enviar:`, resultado.mensagem);
+    console.log(`[${numero}] próximo estado: ${resultado.proximoEstado}`);
+  } catch (err) {
+    console.error(`[${numero}] erro ao processar/enviar:`, err.message);
+  }
 
-  // TODO: chamar enviarMensagem() de verdade aqui, adaptada ao formato { tipo, texto, opcoes }
-
+  // Responde 200 só no fim: no Cloud Run a CPU é estrangulada depois da resposta,
+  // então o envio precisa terminar antes. Sempre 200, senão a Meta reenvia o evento.
   res.sendStatus(200);
 });
 
