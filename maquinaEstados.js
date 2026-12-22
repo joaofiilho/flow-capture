@@ -1,3 +1,6 @@
+const { catalogos } = require('./carregarCatalogo');
+const { validar } = require('./validacaoCatalogo');
+
 const OPCOES_MENU = [
   { id: 'fazer_pedido', titulo: 'Fazer um pedido' },
   { id: 'consultar_status', titulo: 'Consultar status' },
@@ -18,6 +21,14 @@ function handlerSaudacao(entrada, sessao) {
   };
 }
 
+function mensagemCategorias(tipoCatalogo, texto) {
+  return {
+    tipo: 'lista',
+    texto,
+    opcoes: catalogos[tipoCatalogo].categorias.map((c) => ({ id: c.id, titulo: c.nome }))
+  };
+}
+
 function handlerMenuPrincipal(entrada, sessao) {
   const mapa = {
     fazer_pedido: 'TipoPeca',
@@ -35,9 +46,9 @@ function handlerMenuPrincipal(entrada, sessao) {
     };
   }
 
-  // Primeira mensagem de cada estado de destino. TipoPeca ainda é placeholder.
+  // Primeira mensagem de cada estado de destino.
   const mensagens = {
-    TipoPeca: { tipo: 'texto', texto: '(placeholder) indo para TipoPeca' },
+    TipoPeca: mensagemCategorias('peca', 'Qual tipo de peça você quer?'),
     ConsultaStatus: { tipo: 'texto', texto: 'Informe o número de referência do seu pedido.' },
     FalarAtendente: { tipo: 'texto', texto: 'Certo! Vou encaminhar você para um atendente. Aguarde um momento.' }
   };
@@ -69,11 +80,173 @@ function handlerConsultaStatus(entrada, sessao) {
   };
 }
 
+// --- Drill-down: categoria (lista) -> modelo (texto livre validado no catálogo) ---
+
+// Categoria escolhida em lista. Entrada fora da lista repete a pergunta.
+function criarHandlerCategoria({ tipoCatalogo, campo, proximoEstado, textoLista, textoModelo }) {
+  return function handlerCategoria(entrada, sessao) {
+    const categoria = catalogos[tipoCatalogo].categorias.find((c) => c.id === entrada.valor);
+
+    if (!categoria) {
+      return {
+        proximoEstado: sessao.estado,
+        mensagem: mensagemCategorias(tipoCatalogo, `Não entendi. ${textoLista}`)
+      };
+    }
+
+    sessao.dados[campo] = categoria.id;
+    return {
+      proximoEstado,
+      mensagem: { tipo: 'texto', texto: textoModelo(categoria.nome) }
+    };
+  };
+}
+
+const MAX_TENTATIVAS = 2;
+
+// Modelo digitado pelo cliente, validado contra o catálogo (ver design em
+// validacaoCatalogo.js). Confirmação e sugestões ficam dentro do próprio
+// estado, guardando `pendente` e `tentativas` na sessão.
+function criarHandlerModelo({ tipoCatalogo, campo, campoCategoria, proximoEstado, mensagemProximo, rotulo }) {
+  const catalogo = catalogos[tipoCatalogo];
+
+  function avancar(sessao, registro, textoAntes) {
+    sessao.dados[campo] = registro;
+    delete sessao.dados.pendente;
+    delete sessao.dados.tentativas;
+    const proxima = mensagemProximo();
+    return {
+      proximoEstado,
+      mensagem: { ...proxima, texto: textoAntes ? `${textoAntes}\n\n${proxima.texto}` : proxima.texto }
+    };
+  }
+
+  function aceitar(sessao, item, textoOriginal) {
+    return avancar(sessao, { itemId: item.id, nome: item.nome, textoOriginal, origem: 'catalogo' }, `Anotado: ${item.nome}.`);
+  }
+
+  function falhar(sessao, texto) {
+    sessao.dados.tentativas = (sessao.dados.tentativas || 0) + 1;
+    delete sessao.dados.pendente;
+
+    if (sessao.dados.tentativas >= MAX_TENTATIVAS) {
+      // Nunca deixa o cliente preso: grava o texto cru e a pessoa resolve no orçamento.
+      return avancar(
+        sessao,
+        { itemId: null, nome: null, textoOriginal: texto, origem: 'texto_livre', requerHumano: true },
+        `Não encontrei ${rotulo} no catálogo, mas anotei "${texto}" e nossa equipe confere depois.`
+      );
+    }
+
+    return {
+      proximoEstado: sessao.estado,
+      mensagem: { tipo: 'texto', texto: `Não encontrei. Pode descrever ${rotulo} de outro jeito?` }
+    };
+  }
+
+  return function handlerModelo(entrada, sessao) {
+    const dados = sessao.dados;
+    const porId = (id) => catalogo.itens.find((i) => i.id === Number(id));
+
+    // Respostas de botão/lista às perguntas de confirmação e sugestão
+    if (entrada.tipo === 'button_reply' || entrada.tipo === 'list_reply') {
+      if (entrada.valor === 'sim' && dados.pendente) {
+        const item = porId(dados.pendente.itemId);
+        return aceitar(sessao, item, dados.pendente.textoOriginal);
+      }
+      if (entrada.valor === 'nao' || entrada.valor === 'nenhum') {
+        return falhar(sessao, dados.pendente?.textoOriginal ?? dados.ultimoTexto ?? '');
+      }
+      if (entrada.valor.startsWith('cand:')) {
+        const item = porId(entrada.valor.slice(5));
+        if (item) return aceitar(sessao, item, dados.ultimoTexto ?? item.nome);
+      }
+      return {
+        proximoEstado: sessao.estado,
+        mensagem: { tipo: 'texto', texto: `Não entendi. Digite o nome ${rotulo}, por favor.` }
+      };
+    }
+
+    dados.ultimoTexto = entrada.valor;
+    delete dados.pendente;
+    const r = validar(entrada.valor, catalogo.indice, { categoriaId: dados[campoCategoria] });
+
+    if (r.status === 'exato') return aceitar(sessao, r.item, entrada.valor);
+
+    if (r.status === 'confirmar') {
+      dados.pendente = { itemId: r.item.id, textoOriginal: entrada.valor };
+      const fora = r.foraDaCategoria ? ' (é de outra categoria)' : '';
+      return {
+        proximoEstado: sessao.estado,
+        mensagem: {
+          tipo: 'botoes',
+          texto: `Você quis dizer *${r.item.nome}*${fora}?`,
+          opcoes: [{ id: 'sim', titulo: 'Sim' }, { id: 'nao', titulo: 'Não' }]
+        }
+      };
+    }
+
+    if (r.status === 'sugestoes') {
+      return {
+        proximoEstado: sessao.estado,
+        mensagem: {
+          tipo: 'lista',
+          texto: 'Encontrei estas opções parecidas. Qual delas?',
+          opcoes: [
+            ...r.candidatos.map((c) => ({ id: `cand:${c.item.id}`, titulo: c.item.nome })),
+            { id: 'nenhum', titulo: 'Nenhum desses' }
+          ]
+        }
+      };
+    }
+
+    return falhar(sessao, entrada.valor);
+  };
+}
+
+const handlerTipoPeca = criarHandlerCategoria({
+  tipoCatalogo: 'peca',
+  campo: 'categoriaPeca',
+  proximoEstado: 'ModeloPeca',
+  textoLista: 'Qual tipo de peça você quer?',
+  textoModelo: (nome) => `Qual modelo de ${nome.toLowerCase()}? Digite o nome.`
+});
+
+const handlerModeloPeca = criarHandlerModelo({
+  tipoCatalogo: 'peca',
+  campo: 'peca',
+  campoCategoria: 'categoriaPeca',
+  proximoEstado: 'TecidoCategoria',
+  mensagemProximo: () => mensagemCategorias('tecido', 'Agora o tecido. Qual categoria?'),
+  rotulo: 'a peça'
+});
+
+const handlerTecidoCategoria = criarHandlerCategoria({
+  tipoCatalogo: 'tecido',
+  campo: 'categoriaTecido',
+  proximoEstado: 'ModeloTecido',
+  textoLista: 'Qual categoria de tecido?',
+  textoModelo: (nome) => `Qual tecido de ${nome.toLowerCase()}? Digite o nome.`
+});
+
+const handlerModeloTecido = criarHandlerModelo({
+  tipoCatalogo: 'tecido',
+  campo: 'tecido',
+  campoCategoria: 'categoriaTecido',
+  proximoEstado: 'Cor',
+  mensagemProximo: () => ({ tipo: 'texto', texto: 'Qual a cor (ou cores) desejada?' }),
+  rotulo: 'o tecido'
+});
+
 const handlers = {
   Saudacao: handlerSaudacao,
   MenuPrincipal: handlerMenuPrincipal,
   FalarAtendente: handlerFalarAtendente,
-  ConsultaStatus: handlerConsultaStatus
+  ConsultaStatus: handlerConsultaStatus,
+  TipoPeca: handlerTipoPeca,
+  ModeloPeca: handlerModeloPeca,
+  TecidoCategoria: handlerTecidoCategoria,
+  ModeloTecido: handlerModeloTecido
 };
 
 function processarMensagem(numero, entrada, sessao) {

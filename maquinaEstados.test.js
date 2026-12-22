@@ -30,3 +30,73 @@ test('ConsultaStatus volta ao menu com a lista de opções', () => {
 test('estado sem handler lança erro explícito', () => {
   assert.throws(() => processarMensagem('1', { tipo: 'texto', valor: 'x' }, sessaoEm('Cor')), /Nenhum handler/);
 });
+
+// --- Drill-down de peça e tecido ---
+
+const run = (sessao, tipo, valor) => processarMensagem('1', { tipo, valor }, sessao);
+
+test('MenuPrincipal: fazer_pedido mostra categorias de peça (até 10)', () => {
+  const r = run(sessaoEm('MenuPrincipal'), 'list_reply', 'fazer_pedido');
+  assert.strictEqual(r.proximoEstado, 'TipoPeca');
+  assert.strictEqual(r.mensagem.tipo, 'lista');
+  assert.ok(r.mensagem.opcoes.length > 0 && r.mensagem.opcoes.length <= 10);
+});
+
+test('TipoPeca: categoria válida guarda e vai para ModeloPeca', () => {
+  const s = sessaoEm('TipoPeca');
+  const r = run(s, 'list_reply', 'camisa');
+  assert.strictEqual(r.proximoEstado, 'ModeloPeca');
+  assert.strictEqual(s.dados.categoriaPeca, 'camisa');
+});
+
+test('TipoPeca: categoria inválida repete a lista', () => {
+  const r = run(sessaoEm('TipoPeca'), 'texto', 'qualquer coisa');
+  assert.strictEqual(r.proximoEstado, 'TipoPeca');
+  assert.strictEqual(r.mensagem.tipo, 'lista');
+});
+
+test('ModeloPeca: correspondência exata avança para TecidoCategoria', () => {
+  const s = sessaoEm('ModeloPeca'); s.dados.categoriaPeca = 'camisa';
+  const r = run(s, 'texto', 'Camisa Polo');
+  assert.strictEqual(r.proximoEstado, 'TecidoCategoria');
+  assert.strictEqual(s.dados.peca.origem, 'catalogo');
+  assert.strictEqual(r.mensagem.tipo, 'lista');
+});
+
+test('ModeloPeca: erro de digitação pede confirmação e "sim" aceita', () => {
+  const s = sessaoEm('ModeloPeca'); s.dados.categoriaPeca = 'camisa';
+  const r1 = run(s, 'texto', 'camisa pollo');
+  assert.strictEqual(r1.proximoEstado, 'ModeloPeca');
+  assert.strictEqual(r1.mensagem.tipo, 'botoes');
+  const r2 = run(s, 'button_reply', 'sim');
+  assert.strictEqual(r2.proximoEstado, 'TecidoCategoria');
+  assert.strictEqual(s.dados.peca.nome, 'Camisa Polo');
+});
+
+test('ModeloPeca: ambíguo oferece sugestões e escolha avança', () => {
+  const s = sessaoEm('ModeloPeca'); s.dados.categoriaPeca = 'camisa';
+  const r1 = run(s, 'texto', 'camisa social');
+  assert.strictEqual(r1.mensagem.tipo, 'lista');
+  const cand = r1.mensagem.opcoes.find((o) => o.id.startsWith('cand:'));
+  const r2 = run(s, 'list_reply', cand.id);
+  assert.strictEqual(r2.proximoEstado, 'TecidoCategoria');
+});
+
+test('ModeloPeca: sem correspondência duas vezes grava texto cru e marca requerHumano', () => {
+  const s = sessaoEm('ModeloPeca'); s.dados.categoriaPeca = 'camisa';
+  const r1 = run(s, 'texto', 'xyzxyz');
+  assert.strictEqual(r1.proximoEstado, 'ModeloPeca');
+  const r2 = run(s, 'texto', 'qwerty');
+  assert.strictEqual(r2.proximoEstado, 'TecidoCategoria');
+  assert.strictEqual(s.dados.peca.requerHumano, true);
+  assert.strictEqual(s.dados.peca.textoOriginal, 'qwerty');
+});
+
+test('Fluxo de tecido: categoria -> modelo exato -> Cor', () => {
+  const s = sessaoEm('TecidoCategoria');
+  assert.strictEqual(run(s, 'list_reply', 'malha').proximoEstado, 'ModeloTecido');
+  s.estado = 'ModeloTecido'; // o server.js é quem atualiza o estado entre mensagens
+  const r = run(s, 'texto', 'dry fit');
+  assert.strictEqual(r.proximoEstado, 'Cor');
+  assert.strictEqual(s.dados.tecido.nome, 'Dry Fit');
+});
