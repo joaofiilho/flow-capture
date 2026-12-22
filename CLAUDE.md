@@ -10,7 +10,7 @@ Camadas, nesta ordem (decisões e histórico: `claude/resumo-do-projeto.md`, `do
 
 1. Webhook básico — concluída (`docs/camada1-webhook-manual.md`).
 2. Máquina de estados — desenhada (`docs/maquina-de-estados.md`, fonte da verdade dos estados e regras de negócio).
-3. Botões e listas interativas — em andamento. **No repositório só existe o `server.js`** (verificação do webhook + log das mensagens). `enviarMensagem`, `sessoes.js` e `maquinaEstados.js` ainda não foram versionados; se existirem, estão só na máquina do Felix. Não presumir que existem: conferir com `ls` e perguntar.
+3. Botões e listas interativas — em andamento. Já versionados (PR #2): `server.js` (verificação do webhook, leitura de `text`/`button_reply`/`list_reply` e chamada à máquina de estados), `sessoes.js` (sessão em memória por número) e `maquinaEstados.js` (dispatcher + handlers de `Saudacao` e `MenuPrincipal`; estado sem handler lança erro). O bot ainda só loga a resposta: a `enviarMensagem` real não foi conectada. Handlers dos demais estados também pendentes. Conferir com `ls` o que existe antes de presumir.
 4. Upload do logo do cliente (Cloudinary) — planejada.
 5. Persistência — proposta: PostgreSQL (Cloud SQL), sem Redis. Só entra com a camada; sem Cloud SQL no Terraform até lá.
 
@@ -35,7 +35,7 @@ Camadas, nesta ordem (decisões e histórico: `claude/resumo-do-projeto.md`, `do
 ## Comandos e convenções
 
 - Node 20, Express 5, CommonJS. Instalar: `npm ci`. Rodar: `node server.js` (porta 3000; `.env` com as variáveis acima via `dotenv`).
-- `npm test` ainda é um placeholder que falha. Quando a máquina de estados (Camada 3) for versionada, ela é a primeira candidata a teste automático (`node --test`): transições e validação contra o catálogo. Não avançar na lógica central sem teste.
+- `npm test` ainda é um placeholder que falha. A máquina de estados (`maquinaEstados.js`) já está versionada e é a primeira candidata a teste automático (`node --test`): transições e validação contra o catálogo. Não avançar na lógica central sem teste.
 - Comentários e explicações em português; nomes de variáveis e funções em inglês.
 - Mensagens ao cliente e fluxos seguem os tipos da WhatsApp Cloud API (texto, botões, listas). O webhook responde 200 rápido; processamento pesado não bloqueia a resposta.
 - O bot **nunca informa preço, parcelas ou prazo de produção**: o orçamento é do humano.
@@ -43,7 +43,7 @@ Camadas, nesta ordem (decisões e histórico: `claude/resumo-do-projeto.md`, `do
 ## Git, PR e deploy
 
 - Branch própria e PR para `main`; nunca push direto. Commits por mudança lógica, primeira linha com até ~60 caracteres, detalhes no corpo. O Felix revisa e faz o merge.
-- **Push/merge na `main` dispara `deploy.yml`** (build Docker, Artifact Registry, Cloud Run, via Workload Identity Federation). Tratar todo merge como deploy. O Dockerfile só copia `server.js` (`COPY server.js ./`): **ao criar módulos novos (`sessoes.js`, `maquinaEstados.js` etc.), atualizar o `COPY` na mesma PR**, senão a imagem sobe quebrada.
+- **Push/merge na `main` dispara `deploy.yml`** (build Docker, Artifact Registry, Cloud Run, via Workload Identity Federation). Tratar todo merge como deploy. O Dockerfile copia os `.js` listados no `COPY` (hoje `server.js sessoes.js maquinaEstados.js`): **ao criar módulos novos, atualizar o `COPY` na mesma PR**, senão a imagem sobe quebrada.
 - Infra em `terraform/` (Cloud Run, Artifact Registry, Secret Manager, WIF). Os passos manuais estão em `terraform/README.md` (projeto GCP, `terraform apply`, valores dos segredos, secrets do GitHub, webhook na Meta); o deploy só funciona depois deles. Nunca rodar `terraform apply` nem `gcloud` mutável por conta própria.
 
 ## Integração futura com o OrdemFlow (proposta, não implementada)
