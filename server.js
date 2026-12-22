@@ -2,6 +2,9 @@ require('dotenv').config();
 const express = require('express');
 const app = express();
 
+const { getSessao, atualizarEstado } = require('./sessoes');
+const { processarMensagem } = require('./maquinaEstados');
+
 app.use(express.json());
 
 const VERIFY_TOKEN = process.env.WEBHOOK_VERIFY_TOKEN;
@@ -20,29 +23,40 @@ app.get('/webhook', (req, res) => {
   }
 });
 
-// Rota 2: recebimento de mensagens (a Meta chama essa toda vez que alguém manda mensagem)
 app.post('/webhook', (req, res) => {
   const entry = req.body.entry?.[0];
   const changes = entry?.changes?.[0];
   const message = changes?.value?.messages?.[0];
 
-  if (message) {
-    if (message.type === 'text') {
-      console.log('Texto livre recebido:', message.text.body);
-
-    } else if (message.type === 'interactive') {
-      const interactive = message.interactive;
-
-      if (interactive.type === 'button_reply') {
-        const id = interactive.button_reply.id;
-        console.log('Botão clicado, id:', id);
-
-      } else if (interactive.type === 'list_reply') {
-        const id = interactive.list_reply.id;
-        console.log('Item de lista escolhido, id:', id);
-      }
-    }
+  if (!message) {
+    // notificação de status (statuses), não é mensagem de cliente — ignora
+    return res.sendStatus(200);
   }
+
+  const numero = message.from;
+  let entrada;
+
+  if (message.type === 'text') {
+    entrada = { tipo: 'texto', valor: message.text.body };
+  } else if (message.type === 'interactive' && message.interactive.type === 'button_reply') {
+    entrada = { tipo: 'button_reply', valor: message.interactive.button_reply.id };
+  } else if (message.type === 'interactive' && message.interactive.type === 'list_reply') {
+    entrada = { tipo: 'list_reply', valor: message.interactive.list_reply.id };
+  } else {
+    console.log('Tipo de mensagem não tratado:', message.type);
+    return res.sendStatus(200);
+  }
+
+  const sessao = getSessao(numero);
+  console.log(`[${numero}] estado atual: ${sessao.estado} | entrada:`, entrada);
+
+  const resultado = processarMensagem(numero, entrada, sessao);
+  atualizarEstado(numero, resultado.proximoEstado);
+
+  console.log(`[${numero}] próximo estado: ${resultado.proximoEstado}`);
+  console.log(`[${numero}] mensagem a enviar:`, resultado.mensagem);
+
+  // TODO: chamar enviarMensagem() de verdade aqui, adaptada ao formato { tipo, texto, opcoes }
 
   res.sendStatus(200);
 });
