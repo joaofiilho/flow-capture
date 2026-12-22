@@ -1,0 +1,129 @@
+{
+  "categorias": [
+    {
+      "id": "camisa",
+      "nome": "Camisas",
+      "ordem": 1
+    },
+    {
+      "id": "calca",
+      "nome": "Calças",
+      "ordem": 2
+    },
+    {
+      "id": "jaleco",
+      "nome": "Jalecos",
+      "ordem": 3
+    }
+  ],
+  "itens": [
+    {
+      "id": 1,
+      "categoriaId": "camisa",
+      "nome": "Camisa Polo",
+      "aliases": [
+        "polo",
+        "camisa gola polo"
+      ],
+      "ativo": true
+    },
+    {
+      "id": 2,
+      "categoriaId": "camisa",
+      "nome": "Camisa Social Manga Longa",
+      "aliases": [],
+      "ativo": true
+    },
+    {
+      "id": 3,
+      "categoriaId": "camisa",
+      "nome": "Camisa Social Manga Curta",
+      "aliases": [],
+      "ativo": true
+    },
+    {
+      "id": 4,
+      "categoriaId": "camisa",
+      "nome": "Camiseta Dry Fit",
+      "aliases": [
+        "dryfit"
+      ],
+      "ativo": true
+    },
+    {
+      "id": 5,
+      "categoriaId": "camisa",
+      "nome": "Camiseta Básica",
+      "aliases": [
+        "camiseta algodao"
+      ],
+      "ativo": true
+    },
+    {
+      "id": 6,
+      "categoriaId": "calca",
+      "nome": "Calça Brim",
+      "aliases": [
+        "calca de brim"
+      ],
+      "ativo": true
+    },
+    {
+      "id": 7,
+      "categoriaId": "calca",
+      "nome": "Calça Social",
+      "aliases": [],
+      "ativo": true
+    },
+    {
+      "id": 8,
+      "categoriaId": "calca",
+      "nome": "Bermuda Brim",
+      "aliases": [
+        "bermuda"
+      ],
+      "ativo": true
+    },
+    {
+      "id": 9,
+      "categoriaId": "calca",
+      "nome": "Calça Jogger",
+      "aliases": [
+        "jogger"
+      ],
+      "ativo": true
+    },
+    {
+      "id": 10,
+      "categoriaId": "jaleco",
+      "nome": "Jaleco Feminino",
+      "aliases": [],
+      "ativo": true
+    },
+    {
+      "id": 11,
+      "categoriaId": "jaleco",
+      "nome": "Jaleco Masculino",
+      "aliases": [],
+      "ativo": true
+    },
+    {
+      "id": 12,
+      "categoriaId": "jaleco",
+      "nome": "Jaleco Gola Padre",
+      "aliases": [
+        "gola padre"
+      ],
+      "ativo": true
+    },
+    {
+      "id": 13,
+      "categoriaId": "jaleco",
+      "nome": "Dólmã",
+      "aliases": [
+        "dolma"
+      ],
+      "ativo": true
+    }
+  ]
+}

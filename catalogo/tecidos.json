@@ -1,0 +1,100 @@
+{
+  "categorias": [
+    {
+      "id": "malha",
+      "nome": "Malhas",
+      "ordem": 1
+    },
+    {
+      "id": "tricoline",
+      "nome": "Tricolines",
+      "ordem": 2
+    },
+    {
+      "id": "brim",
+      "nome": "Brins",
+      "ordem": 3
+    }
+  ],
+  "itens": [
+    {
+      "id": 1,
+      "categoriaId": "malha",
+      "nome": "Piquet",
+      "aliases": [
+        "piqué",
+        "pique"
+      ],
+      "ativo": true
+    },
+    {
+      "id": 2,
+      "categoriaId": "malha",
+      "nome": "Dry Fit",
+      "aliases": [
+        "dryfit"
+      ],
+      "ativo": true
+    },
+    {
+      "id": 3,
+      "categoriaId": "malha",
+      "nome": "Malha PV",
+      "aliases": [
+        "pv"
+      ],
+      "ativo": true
+    },
+    {
+      "id": 4,
+      "categoriaId": "malha",
+      "nome": "Meia Malha",
+      "aliases": [],
+      "ativo": true
+    },
+    {
+      "id": 5,
+      "categoriaId": "tricoline",
+      "nome": "Tricoline Lisa",
+      "aliases": [],
+      "ativo": true
+    },
+    {
+      "id": 6,
+      "categoriaId": "tricoline",
+      "nome": "Tricoline Listrada",
+      "aliases": [],
+      "ativo": true
+    },
+    {
+      "id": 7,
+      "categoriaId": "tricoline",
+      "nome": "Oxford",
+      "aliases": [],
+      "ativo": true
+    },
+    {
+      "id": 8,
+      "categoriaId": "brim",
+      "nome": "Brim Leve",
+      "aliases": [],
+      "ativo": true
+    },
+    {
+      "id": 9,
+      "categoriaId": "brim",
+      "nome": "Brim Pesado",
+      "aliases": [],
+      "ativo": true
+    },
+    {
+      "id": 10,
+      "categoriaId": "brim",
+      "nome": "Gabardine",
+      "aliases": [
+        "gabardini"
+      ],
+      "ativo": true
+    }
+  ]
+}
