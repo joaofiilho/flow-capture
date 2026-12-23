@@ -240,6 +240,140 @@ const handlerModeloTecido = criarHandlerModelo({
   rotulo: 'o tecido'
 });
 
+// --- Cor, personalização, logo, tamanhos e prazo ---
+
+const OPCOES_PERSONALIZACAO = [
+  { id: 'bordado', titulo: 'Bordado' },
+  { id: 'silk', titulo: 'Silk' },
+  { id: 'sublimacao', titulo: 'Sublimação' },
+  { id: 'dtf', titulo: 'DTF' },
+  { id: 'sem_personalizacao', titulo: 'Sem personalização' }
+];
+
+function mensagemPersonalizacao(texto) {
+  return { tipo: 'lista', texto, opcoes: OPCOES_PERSONALIZACAO };
+}
+
+function handlerCor(entrada, sessao) {
+  const cor = String(entrada.valor || '').trim();
+
+  if (entrada.tipo !== 'texto' || !cor) {
+    return {
+      proximoEstado: 'Cor',
+      mensagem: { tipo: 'texto', texto: 'Digite a cor (ou cores) desejada, por favor.' }
+    };
+  }
+
+  sessao.dados.cor = cor;
+  return {
+    proximoEstado: 'Personalizacao',
+    mensagem: mensagemPersonalizacao('Anotado. Vai ter personalização?')
+  };
+}
+
+function handlerPersonalizacao(entrada, sessao) {
+  const opcao = OPCOES_PERSONALIZACAO.find((o) => o.id === entrada.valor);
+
+  if (!opcao) {
+    return {
+      proximoEstado: 'Personalizacao',
+      mensagem: mensagemPersonalizacao('Não entendi. Escolha uma das opções da lista, por favor.')
+    };
+  }
+
+  sessao.dados.personalizacao = opcao.id;
+
+  // Só há envio de imagem quando existe técnica de personalização
+  if (opcao.id === 'sem_personalizacao') {
+    return { proximoEstado: 'TamanhosQuantidades', mensagem: mensagemTamanhos() };
+  }
+
+  return {
+    proximoEstado: 'UploadImagem',
+    mensagem: { tipo: 'texto', texto: TEXTO_UPLOAD }
+  };
+}
+
+const TEXTO_UPLOAD =
+  'Envie a imagem do logo ou da referência. Atenção: nosso Departamento de Artes ' +
+  'pode entrar em contato para ajustar o formato do arquivo ao processo escolhido.';
+
+function mensagemTamanhos() {
+  return {
+    tipo: 'texto',
+    texto: 'Quantas peças de cada tamanho? Exemplo: P-10, M-15, G-8'
+  };
+}
+
+// Esqueleto: o recebimento real da imagem (baixar a mídia e subir no Cloudinary)
+// é a Camada 4. Por ora só reconhece `entrada.tipo === 'image'` e avança, sem guardar o arquivo.
+// TODO (Camada 4): ler type 'image' no webhook, baixar a mídia e salvar em dados.imagem.
+function handlerUploadImagem(entrada, sessao) {
+  if (entrada.tipo !== 'image') {
+    return {
+      proximoEstado: 'UploadImagem',
+      mensagem: { tipo: 'texto', texto: `Preciso da imagem para seguir. ${TEXTO_UPLOAD}` }
+    };
+  }
+
+  return { proximoEstado: 'TamanhosQuantidades', mensagem: mensagemTamanhos() };
+}
+
+// "P-10, M-15, G-8" -> { P: 10, M: 15, G: 8 }; devolve null se algum trecho não casar
+function lerTamanhos(texto) {
+  const partes = String(texto || '').split(/[,;\n]+/).map((p) => p.trim()).filter(Boolean);
+  if (partes.length === 0) return null;
+
+  const tamanhos = {};
+  for (const parte of partes) {
+    const m = parte.match(/^([A-Za-z0-9]{1,4})\s*[-:=x]?\s*(\d+)$/);
+    if (!m) return null;
+    const tamanho = m[1].toUpperCase();
+    tamanhos[tamanho] = (tamanhos[tamanho] || 0) + Number(m[2]);
+  }
+  return tamanhos;
+}
+
+function handlerTamanhosQuantidades(entrada, sessao) {
+  const tamanhos = entrada.tipo === 'texto' ? lerTamanhos(entrada.valor) : null;
+  const total = tamanhos ? Object.values(tamanhos).reduce((a, b) => a + b, 0) : 0;
+
+  if (!tamanhos || total === 0) {
+    return {
+      proximoEstado: 'TamanhosQuantidades',
+      mensagem: {
+        tipo: 'texto',
+        texto: 'Não consegui entender. Informe tamanho e quantidade separados por vírgula. Exemplo: P-10, M-15, G-8'
+      }
+    };
+  }
+
+  sessao.dados.tamanhos = tamanhos;
+  return {
+    proximoEstado: 'Prazo',
+    mensagem: { tipo: 'texto', texto: `Anotei ${total} peças. Para quando você precisa do pedido?` }
+  };
+}
+
+// O prazo é só o que o cliente deseja: o bot nunca informa prazo de produção.
+function handlerPrazo(entrada, sessao) {
+  const prazo = String(entrada.valor || '').trim();
+
+  if (entrada.tipo !== 'texto' || !prazo) {
+    return {
+      proximoEstado: 'Prazo',
+      mensagem: { tipo: 'texto', texto: 'Digite o prazo desejado, por favor. Exemplo: até 15/01.' }
+    };
+  }
+
+  sessao.dados.prazo = prazo;
+  // TODO: ResumoConfirmacao (próximo lote) passa a montar o resumo do pedido aqui
+  return {
+    proximoEstado: 'ResumoConfirmacao',
+    mensagem: { tipo: 'texto', texto: '(placeholder) resumo do pedido' }
+  };
+}
+
 const handlers = {
   Saudacao: handlerSaudacao,
   MenuPrincipal: handlerMenuPrincipal,
@@ -248,7 +382,12 @@ const handlers = {
   TipoPeca: handlerTipoPeca,
   ModeloPeca: handlerModeloPeca,
   TecidoCategoria: handlerTecidoCategoria,
-  ModeloTecido: handlerModeloTecido
+  ModeloTecido: handlerModeloTecido,
+  Cor: handlerCor,
+  Personalizacao: handlerPersonalizacao,
+  UploadImagem: handlerUploadImagem,
+  TamanhosQuantidades: handlerTamanhosQuantidades,
+  Prazo: handlerPrazo
 };
 
 function processarMensagem(numero, entrada, sessao) {
