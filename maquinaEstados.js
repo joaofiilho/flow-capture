@@ -114,6 +114,9 @@ function criarHandlerModelo({ tipoCatalogo, campo, campoCategoria, proximoEstado
     sessao.dados[campo] = registro;
     delete sessao.dados.pendente;
     delete sessao.dados.tentativas;
+
+    if (sessao.dados.corrigindo) return voltarAoResumo(sessao, textoAntes);
+
     const proxima = mensagemProximo();
     return {
       proximoEstado,
@@ -265,6 +268,8 @@ function handlerCor(entrada, sessao) {
   }
 
   sessao.dados.cor = cor;
+  if (sessao.dados.corrigindo) return voltarAoResumo(sessao);
+
   return {
     proximoEstado: 'Personalizacao',
     mensagem: mensagemPersonalizacao('Anotado. Vai ter personalização?')
@@ -285,6 +290,8 @@ function handlerPersonalizacao(entrada, sessao) {
 
   // Só há envio de imagem quando existe técnica de personalização
   if (opcao.id === 'sem_personalizacao') {
+    delete sessao.dados.imagem; // numa correção, a imagem anterior não vale mais
+    if (sessao.dados.corrigindo) return voltarAoResumo(sessao);
     return { proximoEstado: 'TamanhosQuantidades', mensagem: mensagemTamanhos() };
   }
 
@@ -316,6 +323,7 @@ function handlerUploadImagem(entrada, sessao) {
     };
   }
 
+  if (sessao.dados.corrigindo) return voltarAoResumo(sessao);
   return { proximoEstado: 'TamanhosQuantidades', mensagem: mensagemTamanhos() };
 }
 
@@ -349,6 +357,8 @@ function handlerTamanhosQuantidades(entrada, sessao) {
   }
 
   sessao.dados.tamanhos = tamanhos;
+  if (sessao.dados.corrigindo) return voltarAoResumo(sessao);
+
   return {
     proximoEstado: 'Prazo',
     mensagem: { tipo: 'texto', texto: `Anotei ${total} peças. Para quando você precisa do pedido?` }
@@ -367,10 +377,139 @@ function handlerPrazo(entrada, sessao) {
   }
 
   sessao.dados.prazo = prazo;
-  // TODO: ResumoConfirmacao (próximo lote) passa a montar o resumo do pedido aqui
+  return voltarAoResumo(sessao);
+}
+
+// --- Resumo, correção de campo e encaminhamento ---
+
+function nomeDoItem(item) {
+  if (!item) return 'não informado';
+  return item.nome || `${item.textoOriginal} (nossa equipe confere)`;
+}
+
+function textoTamanhos(tamanhos) {
+  const total = Object.values(tamanhos).reduce((a, b) => a + b, 0);
+  const lista = Object.entries(tamanhos).map(([t, q]) => `${t}-${q}`).join(', ');
+  return `${lista} (${total} peças)`;
+}
+
+function mensagemResumo(dados, textoAntes) {
+  const personalizacao = OPCOES_PERSONALIZACAO.find((o) => o.id === dados.personalizacao);
+  const linhas = [
+    '*Resumo do pedido*',
+    `Peça: ${nomeDoItem(dados.peca)}`,
+    `Tecido: ${nomeDoItem(dados.tecido)}`,
+    `Cor: ${dados.cor}`,
+    `Personalização: ${personalizacao ? personalizacao.titulo : 'não informada'}`,
+    ...(dados.imagem ? ['Imagem: recebida'] : []),
+    `Tamanhos: ${dados.tamanhos ? textoTamanhos(dados.tamanhos) : 'não informados'}`,
+    `Prazo desejado: ${dados.prazo}`,
+    '',
+    'Está tudo certo?'
+  ];
+
+  return {
+    tipo: 'botoes',
+    texto: (textoAntes ? `${textoAntes}\n\n` : '') + linhas.join('\n'),
+    opcoes: [
+      { id: 'confirmar', titulo: 'Confirmar' },
+      { id: 'corrigir', titulo: 'Corrigir' }
+    ]
+  };
+}
+
+// Fim de uma etapa (ou de uma correção): apresenta o resumo e encerra o modo de correção.
+function voltarAoResumo(sessao, textoAntes) {
+  delete sessao.dados.corrigindo;
+  return { proximoEstado: 'ResumoConfirmacao', mensagem: mensagemResumo(sessao.dados, textoAntes) };
+}
+
+const CAMPOS_CORRECAO = [
+  { id: 'peca', titulo: 'Peça', estado: 'TipoPeca' },
+  { id: 'tecido', titulo: 'Tecido', estado: 'TecidoCategoria' },
+  { id: 'cor', titulo: 'Cor', estado: 'Cor' },
+  { id: 'personalizacao', titulo: 'Personalização', estado: 'Personalizacao' },
+  { id: 'tamanhos', titulo: 'Tamanhos', estado: 'TamanhosQuantidades' },
+  { id: 'prazo', titulo: 'Prazo', estado: 'Prazo' }
+];
+
+// Pergunta de cada etapa quando o cliente volta a ela para corrigir
+const MENSAGEM_DO_ESTADO = {
+  TipoPeca: () => mensagemCategorias('peca', 'Qual tipo de peça você quer?'),
+  TecidoCategoria: () => mensagemCategorias('tecido', 'Qual categoria de tecido?'),
+  Cor: () => ({ tipo: 'texto', texto: 'Qual a cor (ou cores) desejada?' }),
+  Personalizacao: () => mensagemPersonalizacao('Vai ter personalização?'),
+  TamanhosQuantidades: () => mensagemTamanhos(),
+  Prazo: () => ({ tipo: 'texto', texto: 'Para quando você precisa do pedido?' })
+};
+
+function handlerResumoConfirmacao(entrada, sessao) {
+  if (entrada.valor === 'confirmar') {
+    notificarSetores(sessao.dados);
+    return {
+      proximoEstado: 'Encaminhado',
+      mensagem: {
+        tipo: 'texto',
+        texto: 'Pedido registrado! Nossa equipe vai analisar e entrar em contato com o orçamento.'
+      }
+    };
+  }
+
+  if (entrada.valor === 'corrigir') {
+    return { proximoEstado: 'CorrecaoCampo', mensagem: mensagemCorrecao('Qual informação você quer corrigir?') };
+  }
+
   return {
     proximoEstado: 'ResumoConfirmacao',
-    mensagem: { tipo: 'texto', texto: '(placeholder) resumo do pedido' }
+    mensagem: mensagemResumo(sessao.dados, 'Não entendi. Use os botões abaixo.')
+  };
+}
+
+function mensagemCorrecao(texto) {
+  return {
+    tipo: 'lista',
+    texto,
+    opcoes: [
+      ...CAMPOS_CORRECAO.map((c) => ({ id: c.id, titulo: c.titulo })),
+      { id: 'voltar', titulo: 'Voltar ao resumo' }
+    ]
+  };
+}
+
+// Volta só à etapa do campo escolhido; ao terminar, o handler da etapa devolve ao resumo
+// (marca `corrigindo`), sem refazer a conversa inteira.
+function handlerCorrecaoCampo(entrada, sessao) {
+  if (entrada.valor === 'voltar') return voltarAoResumo(sessao);
+
+  const campo = CAMPOS_CORRECAO.find((c) => c.id === entrada.valor);
+  if (!campo) {
+    return {
+      proximoEstado: 'CorrecaoCampo',
+      mensagem: mensagemCorrecao('Não entendi. Escolha uma das opções da lista, por favor.')
+    };
+  }
+
+  sessao.dados.corrigindo = true;
+  return { proximoEstado: campo.estado, mensagem: MENSAGEM_DO_ESTADO[campo.estado]() };
+}
+
+// Sem persistência (Camada 5) nem canal de notificação definido: por ora só registra em log
+// quem seria avisado. Comercial sempre; Departamento de Artes quando há imagem.
+function notificarSetores(dados) {
+  const setores = ['comercial'];
+  if (dados.imagem) setores.push('artes');
+  console.log('[Encaminhado] pedido aguardando orçamento. Setores:', setores.join(', '));
+  console.log(mensagemResumo(dados).texto);
+}
+
+// Estado terminal: o pedido já foi encaminhado.
+function handlerEncaminhado(entrada, sessao) {
+  return {
+    proximoEstado: 'Encaminhado',
+    mensagem: {
+      tipo: 'texto',
+      texto: 'Seu pedido já foi encaminhado. Nossa equipe entra em contato em breve.'
+    }
   };
 }
 
@@ -387,7 +526,10 @@ const handlers = {
   Personalizacao: handlerPersonalizacao,
   UploadImagem: handlerUploadImagem,
   TamanhosQuantidades: handlerTamanhosQuantidades,
-  Prazo: handlerPrazo
+  Prazo: handlerPrazo,
+  ResumoConfirmacao: handlerResumoConfirmacao,
+  CorrecaoCampo: handlerCorrecaoCampo,
+  Encaminhado: handlerEncaminhado
 };
 
 function processarMensagem(numero, entrada, sessao) {

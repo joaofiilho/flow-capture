@@ -28,7 +28,7 @@ test('ConsultaStatus volta ao menu com a lista de opções', () => {
 });
 
 test('estado sem handler lança erro explícito', () => {
-  assert.throws(() => processarMensagem('1', { tipo: 'texto', valor: 'x' }, sessaoEm('ResumoConfirmacao')), /Nenhum handler/);
+  assert.throws(() => processarMensagem('1', { tipo: 'texto', valor: 'x' }, sessaoEm('EstadoInexistente')), /Nenhum handler/);
 });
 
 // --- Drill-down de peça e tecido ---
@@ -180,4 +180,125 @@ test('Prazo: texto guarda e vai para ResumoConfirmacao; vazio repete', () => {
   assert.strictEqual(run(s, 'texto', 'até 15/01').proximoEstado, 'ResumoConfirmacao');
   assert.strictEqual(s.dados.prazo, 'até 15/01');
   assert.strictEqual(run(sessaoEm('Prazo'), 'texto', '   ').proximoEstado, 'Prazo');
+});
+
+// --- ResumoConfirmacao, CorrecaoCampo e Encaminhado ---
+
+const dadosCompletos = () => ({
+  peca: { itemId: 1, nome: 'Camisa Polo', origem: 'catalogo' },
+  tecido: { itemId: 2, nome: 'Piquet', origem: 'catalogo' },
+  cor: 'azul',
+  personalizacao: 'bordado',
+  tamanhos: { P: 10, M: 15 },
+  prazo: 'até 15/01'
+});
+
+const sessaoCompleta = (estado, extra = {}) => ({ estado, dados: { ...dadosCompletos(), ...extra } });
+
+test('Prazo: apresenta o resumo com botões Confirmar e Corrigir', () => {
+  const s = sessaoCompleta('Prazo');
+  const r = run(s, 'texto', 'até 20/01');
+  assert.strictEqual(r.proximoEstado, 'ResumoConfirmacao');
+  assert.strictEqual(r.mensagem.tipo, 'botoes');
+  assert.match(r.mensagem.texto, /Camisa Polo/);
+  assert.match(r.mensagem.texto, /Piquet/);
+  assert.match(r.mensagem.texto, /P-10, M-15 \(25 peças\)/);
+  assert.match(r.mensagem.texto, /Prazo desejado: até 20\/01/);
+});
+
+test('ResumoConfirmacao: confirmar encaminha e avisa só o comercial sem imagem', () => {
+  const logs = [];
+  const original = console.log;
+  console.log = (...a) => logs.push(a.join(' '));
+  try {
+    const r = run(sessaoCompleta('ResumoConfirmacao'), 'button_reply', 'confirmar');
+    assert.strictEqual(r.proximoEstado, 'Encaminhado');
+  } finally {
+    console.log = original;
+  }
+  assert.ok(logs.some((l) => /Setores: comercial$/.test(l)));
+});
+
+test('ResumoConfirmacao: com imagem também avisa o Departamento de Artes', () => {
+  const logs = [];
+  const original = console.log;
+  console.log = (...a) => logs.push(a.join(' '));
+  try {
+    run(sessaoCompleta('ResumoConfirmacao', { imagem: { url: 'x' } }), 'button_reply', 'confirmar');
+  } finally {
+    console.log = original;
+  }
+  assert.ok(logs.some((l) => /Setores: comercial, artes/.test(l)));
+});
+
+test('ResumoConfirmacao: corrigir abre a lista de campos; texto solto repete o resumo', () => {
+  const r = run(sessaoCompleta('ResumoConfirmacao'), 'button_reply', 'corrigir');
+  assert.strictEqual(r.proximoEstado, 'CorrecaoCampo');
+  assert.strictEqual(r.mensagem.opcoes.length, 7);
+  const r2 = run(sessaoCompleta('ResumoConfirmacao'), 'texto', 'hm');
+  assert.strictEqual(r2.proximoEstado, 'ResumoConfirmacao');
+  assert.strictEqual(r2.mensagem.tipo, 'botoes');
+});
+
+test('CorrecaoCampo: cada campo leva à sua etapa e liga o modo de correção', () => {
+  const esperado = {
+    peca: 'TipoPeca', tecido: 'TecidoCategoria', cor: 'Cor',
+    personalizacao: 'Personalizacao', tamanhos: 'TamanhosQuantidades', prazo: 'Prazo'
+  };
+  for (const [campo, estado] of Object.entries(esperado)) {
+    const s = sessaoCompleta('CorrecaoCampo');
+    assert.strictEqual(run(s, 'list_reply', campo).proximoEstado, estado, campo);
+    assert.strictEqual(s.dados.corrigindo, true, campo);
+  }
+});
+
+test('CorrecaoCampo: voltar e entrada inválida', () => {
+  assert.strictEqual(run(sessaoCompleta('CorrecaoCampo'), 'list_reply', 'voltar').proximoEstado, 'ResumoConfirmacao');
+  assert.strictEqual(run(sessaoCompleta('CorrecaoCampo'), 'texto', 'a cor').proximoEstado, 'CorrecaoCampo');
+});
+
+test('Correção da cor volta direto ao resumo, sem refazer o resto', () => {
+  const s = sessaoCompleta('CorrecaoCampo');
+  run(s, 'list_reply', 'cor');
+  s.estado = 'Cor';
+  const r = run(s, 'texto', 'vermelho');
+  assert.strictEqual(r.proximoEstado, 'ResumoConfirmacao');
+  assert.strictEqual(s.dados.cor, 'vermelho');
+  assert.strictEqual(s.dados.corrigindo, undefined);
+  assert.strictEqual(s.dados.tamanhos.P, 10); // o resto ficou intacto
+});
+
+test('Correção do tecido: categoria, modelo e volta ao resumo', () => {
+  const s = sessaoCompleta('CorrecaoCampo');
+  run(s, 'list_reply', 'tecido'); s.estado = 'TecidoCategoria';
+  assert.strictEqual(run(s, 'list_reply', 'malha').proximoEstado, 'ModeloTecido');
+  s.estado = 'ModeloTecido';
+  const r = run(s, 'texto', 'Dry Fit');
+  assert.strictEqual(r.proximoEstado, 'ResumoConfirmacao');
+  assert.strictEqual(s.dados.tecido.nome, 'Dry Fit');
+});
+
+test('Correção da personalização: técnica passa por UploadImagem; sem personalização volta direto', () => {
+  const a = sessaoCompleta('CorrecaoCampo');
+  run(a, 'list_reply', 'personalizacao'); a.estado = 'Personalizacao';
+  assert.strictEqual(run(a, 'list_reply', 'silk').proximoEstado, 'UploadImagem');
+  a.estado = 'UploadImagem';
+  assert.strictEqual(run(a, 'image', 'id').proximoEstado, 'ResumoConfirmacao');
+
+  const b = sessaoCompleta('CorrecaoCampo', { imagem: { url: 'x' } });
+  run(b, 'list_reply', 'personalizacao'); b.estado = 'Personalizacao';
+  assert.strictEqual(run(b, 'list_reply', 'sem_personalizacao').proximoEstado, 'ResumoConfirmacao');
+  assert.strictEqual(b.dados.imagem, undefined);
+});
+
+test('Correção de tamanhos e prazo voltam ao resumo', () => {
+  const a = sessaoCompleta('CorrecaoCampo');
+  run(a, 'list_reply', 'tamanhos'); a.estado = 'TamanhosQuantidades';
+  assert.strictEqual(run(a, 'texto', 'G-5').proximoEstado, 'ResumoConfirmacao');
+  assert.deepStrictEqual(a.dados.tamanhos, { G: 5 });
+});
+
+test('Encaminhado: estado terminal', () => {
+  const r = run(sessaoCompleta('Encaminhado'), 'texto', 'oi');
+  assert.strictEqual(r.proximoEstado, 'Encaminhado');
 });
