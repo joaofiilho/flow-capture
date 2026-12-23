@@ -100,3 +100,20 @@ test('Fluxo de tecido: categoria -> modelo exato -> Cor', () => {
   assert.strictEqual(r.proximoEstado, 'Cor');
   assert.strictEqual(s.dados.tecido.nome, 'Dry Fit');
 });
+
+// --- Cliente inclui o nome da categoria no texto ---
+
+test('ModeloTecido: "malha piquet" e "piquet" dão o mesmo tecido', () => {
+  for (const texto of ['malha piquet', 'piquet']) {
+    const sessao = { estado: 'ModeloTecido', dados: { categoriaTecido: 'malha' } };
+    const r = run(sessao, 'texto', texto);
+    assert.strictEqual(r.proximoEstado, 'Cor', texto);
+    assert.strictEqual(sessao.dados.tecido.nome, 'Piquet', texto);
+  }
+});
+
+test('ModeloPeca: "camisa polo" continua exato mesmo com a categoria no texto', () => {
+  const sessao = { estado: 'ModeloPeca', dados: { categoriaPeca: 'camisa' } };
+  const r = run(sessao, 'texto', 'camisa polo');
+  assert.strictEqual(sessao.dados.peca.nome, 'Camisa Polo');
+});
