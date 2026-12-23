@@ -38,7 +38,20 @@ function indexar(itens) {                           // roda 1x ao carregar
   }));
 }
 
-function validar(texto, indice, { categoriaId = null } = {}) {
+// Cliente costuma incluir o nome da categoria ("malha piquet"). Se o texto
+// inteiro não dá correspondência exata, tenta de novo sem esses termos.
+// `ignorar`: textos a descartar da consulta (ex.: nome e id da categoria).
+function validar(texto, indice, { categoriaId = null, ignorar = [] } = {}) {
+  const r = validarTexto(texto, indice, categoriaId);
+  if (r.status === 'exato' || !ignorar.length) return r;
+  const descartar = new Set(ignorar.flatMap(t => normalizar(t).split(' ')));
+  const sem = normalizar(texto).split(' ').filter(t => !descartar.has(t)).join(' ');
+  if (!sem || sem === normalizar(texto)) return r;
+  const r2 = validarTexto(sem, indice, categoriaId);
+  return r2.status === 'exato' ? r2 : r;
+}
+
+function validarTexto(texto, indice, categoriaId) {
   const q = normalizar(texto);
   if (!q) return { status: 'nenhum', candidatos: [] };
   const rank = lista => lista

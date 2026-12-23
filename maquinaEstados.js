@@ -169,7 +169,9 @@ function criarHandlerModelo({ tipoCatalogo, campo, campoCategoria, proximoEstado
 
     dados.ultimoTexto = entrada.valor;
     delete dados.pendente;
-    const r = validar(entrada.valor, catalogo.indice, { categoriaId: dados[campoCategoria] });
+    const cat = catalogo.categorias.find((c) => c.id === dados[campoCategoria]);
+    const ignorar = cat ? [cat.nome, cat.id] : [];
+    const r = validar(entrada.valor, catalogo.indice, { categoriaId: dados[campoCategoria], ignorar });
 
     if (r.status === 'exato') return aceitar(sessao, r.item, entrada.valor);
 
